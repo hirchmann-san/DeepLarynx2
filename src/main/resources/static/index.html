@@ -12,6 +12,7 @@
         <div class="user-panel">
             <span class="user-label" id="currentUserName">Guest</span>
             <button class="small-button hidden" id="notificationsButton" type="button">Notifications</button>
+            <button class="small-button teacher-only hidden" id="reportsButton" type="button">Reports</button>
             <button class="small-button" id="loginButton" type="button">Login</button>
             <button class="small-button hidden" id="logoutButton" type="button">Logout</button>
         </div>
@@ -41,9 +42,6 @@
                 </button>
                 <button class="choice-card admin-only hidden" id="adminPanelButton">
                     <span>Admin Panel</span>
-                </button>
-                <button class="choice-card teacher-only hidden" id="reportsButton">
-                    <span>Reports</span>
                 </button>
             </div>
         </section>
@@ -118,7 +116,10 @@
 
             <div class="calendar-shell">
                 <div class="calendar-toolbar">
+                    <button class="small-button" id="prevWeekButton" type="button">← Previous</button>
                     <span id="calendarWeekLabel">Current week</span>
+                    <button class="small-button" id="todayButton" type="button">Today</button>
+                    <button class="small-button" id="nextWeekButton" type="button">Next →</button>
                 </div>
                 <div id="weekCalendarGrid" class="week-calendar-grid"></div>
                 <div id="emptyCalendarMessage" class="calendar-empty-state hidden">

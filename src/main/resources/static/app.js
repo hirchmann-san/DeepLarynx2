@@ -5,7 +5,8 @@ const state = {
     selectedRoomId: null,
     user: null,
     authMode: "login",
-    pendingReservationAfterLogin: false
+    pendingReservationAfterLogin: false,
+    calendarWeekOffset: 0
 };
 
 const userStorageKey = "roomReservationUser";
@@ -473,6 +474,10 @@ function fillReservationUserName() {
     userNameInput.value = state.user ? state.user.name : "";
 }
 
+function updateTodayButton() {
+    document.getElementById("todayButton").disabled = state.calendarWeekOffset === 0;
+}
+
 function setDefaultReservationDate() {
     const now = new Date();
     const localDate = new Date(now.getTime() - now.getTimezoneOffset() * 60000)
@@ -482,21 +487,44 @@ function setDefaultReservationDate() {
 }
 
 async function openCalendarView() {
+    state.calendarWeekOffset = 0;
     calendarBuildingName.textContent = state.selectedBuilding.name;
+    showView(calendarView);
+    await loadCalendarWeek();
+}
+
+async function loadCalendarWeek() {
+    console.log("loadCalendarWeek called, offset:", state.calendarWeekOffset);
     weekCalendarGrid.innerHTML = "";
     emptyCalendarMessage.classList.add("hidden");
-    showView(calendarView);
+    updateTodayButton();
+
+    const weekDays = getCurrentWeekDays(state.calendarWeekOffset);
+
+    // Update label immediately so the user sees the week change at once,
+    // before the network fetch completes.
+    calendarWeekLabel.textContent = `${formatShortDate(weekDays[0])} - ${formatShortDate(weekDays[6])}`;
+
+    const weekStart = weekDays[0];
+    const weekEnd = new Date(weekDays[6]);
+    weekEnd.setHours(23, 59, 59, 999);
 
     try {
-        const reservations = await fetchJson(`/api/reservations/week?buildingId=${state.selectedBuilding.id}`);
-        renderReservations(reservations);
+        const all = await fetchJson("/api/reservations");
+        const filtered = all.filter((r) => {
+            const start = new Date(r.startTime);
+            return r.buildingName === state.selectedBuilding.name &&
+                   r.status === "ACTIVE" &&
+                   start >= weekStart && start <= weekEnd;
+        });
+        renderReservations(filtered);
     } catch (error) {
         weekCalendarGrid.innerHTML = `<div class="message error">Could not load reservations: ${escapeHtml(error.message)}</div>`;
     }
 }
 
 function renderReservations(reservations) {
-    const weekDays = getCurrentWeekDays();
+    const weekDays = getCurrentWeekDays(state.calendarWeekOffset);
     calendarWeekLabel.textContent = `${formatShortDate(weekDays[0])} - ${formatShortDate(weekDays[6])}`;
     weekCalendarGrid.innerHTML = "";
 
@@ -530,12 +558,16 @@ function renderReservations(reservations) {
 function createReservationCard(reservation) {
     const card = document.createElement("article");
     card.className = "calendar-reservation-card";
-    card.dataset.status = reservation.status;
+
+    const isExpired = reservation.status === "ACTIVE" && new Date(reservation.endTime) <= new Date();
+    const displayStatus = isExpired ? "EXPIRED" : reservation.status;
+    card.dataset.status = displayStatus;
+
     card.innerHTML = `
         <h3>${escapeHtml(reservation.roomName)}</h3>
         <p>${escapeHtml(reservation.userName)}</p>
         <p class="reservation-time">${formatTime(reservation.startTime)} - ${formatTime(reservation.endTime)}</p>
-        <span class="calendar-status">${escapeHtml(reservation.status)}</span>
+        <span class="calendar-status">${displayStatus}</span>
     `;
 
     if (canCancelReservation(reservation)) {
@@ -555,18 +587,24 @@ function canCancelReservation(reservation) {
         return false;
     }
 
-    const startsInFuture = new Date(reservation.startTime) > new Date();
-    const belongsToUser = reservation.userName === state.user.name;
+    const now = new Date();
+    const startsInFuture = new Date(reservation.startTime) > now;
+    const notExpired     = new Date(reservation.endTime)   > now;
+    const belongsToUser  = reservation.userName === state.user.name;
 
-    return startsInFuture && (isAdmin() || belongsToUser);
+    return startsInFuture && notExpired && (isAdmin() || belongsToUser);
 }
 
 async function cancelReservation(id) {
+    if (!confirm("Are you sure you want to cancel this reservation?")) {
+        return;
+    }
+
     try {
         await fetchJson(`/api/reservations/${id}/cancel`, {
             method: "PATCH"
         });
-        await openCalendarView();
+        await loadCalendarWeek();
     } catch (error) {
         alert(error.message);
     }
@@ -845,8 +883,22 @@ async function openReportsView() {
     showView(reportsView);
 
     try {
-        const stats = await fetchJson("/api/reports/reservations/stats");
-        renderReports(stats);
+        const [stats, reservations] = await Promise.all([
+            fetchJson("/api/reports/reservations/stats"),
+            fetchJson("/api/reservations")
+        ]);
+
+        const now = new Date();
+        const activeCount    = reservations.filter(r => r.status === "ACTIVE"    && new Date(r.endTime) > now).length;
+        const expiredCount   = reservations.filter(r => r.status === "ACTIVE"    && new Date(r.endTime) <= now).length;
+        const cancelledCount = reservations.filter(r => r.status === "CANCELLED").length;
+
+        renderReports({
+            ...stats,
+            activeReservations:   activeCount,
+            expiredReservations:  expiredCount,
+            cancelledReservations: cancelledCount
+        });
     } catch (error) {
         reportsStatsGrid.innerHTML = `<div class="message error">${escapeHtml(error.message)}</div>`;
     }
@@ -867,6 +919,10 @@ function renderReports(stats) {
             <strong>${stats.activeReservations}</strong>
         </article>
         <article class="stat-card">
+            <span>Expired</span>
+            <strong>${stats.expiredReservations}</strong>
+        </article>
+        <article class="stat-card">
             <span>Cancelled</span>
             <strong>${stats.cancelledReservations}</strong>
         </article>
@@ -879,6 +935,17 @@ function renderReports(stats) {
             <ul>${perBuilding || "<li>No data</li>"}</ul>
         </article>
     `;
+}
+
+const polishChars = {
+    'ą': 'a', 'ć': 'c', 'ę': 'e', 'ł': 'l', 'ń': 'n',
+    'ó': 'o', 'ś': 's', 'ź': 'z', 'ż': 'z',
+    'Ą': 'A', 'Ć': 'C', 'Ę': 'E', 'Ł': 'L', 'Ń': 'N',
+    'Ó': 'O', 'Ś': 'S', 'Ź': 'Z', 'Ż': 'Z'
+};
+
+function depolish(str) {
+    return String(str).replace(/[ąćęłńóśźżĄĆĘŁŃÓŚŹŻ]/g, ch => polishChars[ch] || ch);
 }
 
 async function exportPdf() {
@@ -912,7 +979,7 @@ async function exportPdf() {
             doc.setFont(undefined, bold ? "bold" : "normal");
             let x = marginLeft;
             values.forEach((text, i) => {
-                doc.text(String(text ?? "").slice(0, 22), x, y);
+                doc.text(depolish(String(text ?? "")).slice(0, 22), x, y);
                 x += cols[i].w;
             });
             y += 6;
@@ -922,14 +989,18 @@ async function exportPdf() {
         doc.setLineWidth(0.2);
         doc.line(marginLeft, y - 3, pageW - marginLeft, y - 3);
 
+        const now = new Date();
         reservations.forEach((r) => {
             if (y > pageH - 15) {
                 doc.addPage();
                 y = 18;
             }
+            const displayStatus = r.status === "ACTIVE" && new Date(r.endTime) <= now
+                ? "EXPIRED"
+                : r.status;
             drawRow([
                 r.id, r.roomName, r.buildingName, r.userName,
-                formatDateTime(r.startTime), formatDateTime(r.endTime), r.status
+                formatDateTime(r.startTime), formatDateTime(r.endTime), displayStatus
             ], false);
         });
 
@@ -939,13 +1010,13 @@ async function exportPdf() {
     }
 }
 
-function getCurrentWeekDays() {
+function getCurrentWeekDays(offset = 0) {
     const today = new Date();
     const day = today.getDay();
     const distanceFromMonday = day === 0 ? -6 : 1 - day;
     const monday = new Date(today);
     monday.setHours(0, 0, 0, 0);
-    monday.setDate(today.getDate() + distanceFromMonday);
+    monday.setDate(today.getDate() + distanceFromMonday + offset * 7);
 
     return Array.from({ length: 7 }, (_, index) => {
         const date = new Date(monday);
@@ -986,6 +1057,40 @@ function formatDateTime(value) {
 document.getElementById("backToBuildingsButton").addEventListener("click", () => showView(buildingView));
 document.getElementById("backToMenuFromReservationButton").addEventListener("click", () => showView(buildingMenuView));
 document.getElementById("backToMenuFromCalendarButton").addEventListener("click", () => showView(buildingMenuView));
+const _prevWeekBtn = document.getElementById("prevWeekButton");
+const _nextWeekBtn = document.getElementById("nextWeekButton");
+const _todayBtn    = document.getElementById("todayButton");
+console.log("nav buttons found:", { _prevWeekBtn, _nextWeekBtn, _todayBtn });
+
+if (_prevWeekBtn) {
+    _prevWeekBtn.addEventListener("click", async () => {
+        state.calendarWeekOffset -= 1;
+        console.log("prev clicked, offset:", state.calendarWeekOffset);
+        await loadCalendarWeek();
+    });
+} else {
+    console.error("prevWeekButton not found in DOM");
+}
+
+if (_nextWeekBtn) {
+    _nextWeekBtn.addEventListener("click", async () => {
+        state.calendarWeekOffset += 1;
+        console.log("next clicked, offset:", state.calendarWeekOffset);
+        await loadCalendarWeek();
+    });
+} else {
+    console.error("nextWeekButton not found in DOM");
+}
+
+if (_todayBtn) {
+    _todayBtn.addEventListener("click", async () => {
+        state.calendarWeekOffset = 0;
+        console.log("today clicked, offset:", state.calendarWeekOffset);
+        await loadCalendarWeek();
+    });
+} else {
+    console.error("todayButton not found in DOM");
+}
 document.getElementById("backToMenuFromAdminButton").addEventListener("click", () => showView(buildingMenuView));
 document.getElementById("backFromNotificationsButton").addEventListener("click", () => {
     if (state.selectedBuilding) {
@@ -994,7 +1099,7 @@ document.getElementById("backFromNotificationsButton").addEventListener("click",
         showView(buildingView);
     }
 });
-document.getElementById("backToMenuFromReportsButton").addEventListener("click", () => showView(buildingMenuView));
+document.getElementById("backToMenuFromReportsButton").addEventListener("click", () => showView(buildingView));
 document.getElementById("reservationButton").addEventListener("click", openReservationView);
 document.getElementById("calendarButton").addEventListener("click", openCalendarView);
 document.getElementById("adminPanelButton").addEventListener("click", openAdminView);
