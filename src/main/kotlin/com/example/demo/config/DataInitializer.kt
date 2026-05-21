@@ -19,6 +19,8 @@ class DataInitializer {
         roomRepository: RoomRepository
     ): CommandLineRunner {
         return CommandLineRunner {
+            fillMissingRoomReservationLimits(roomRepository)
+
             if (buildingRepository.count() == 0L) {
                 val buildingA = buildingRepository.save(
                     Building(name = "Building A", address = "Kilinskiego 98")
@@ -36,19 +38,28 @@ class DataInitializer {
 
                 roomRepository.saveAll(
                     listOf(
-                        Room(name = "A101", capacity = 30, floor = floorsA.getValue(1)),
-                        Room(name = "A102", capacity = 25, floor = floorsA.getValue(1)),
-                        Room(name = "A201", capacity = 40, floor = floorsA.getValue(2)),
-                        Room(name = "B101", capacity = 30, floor = floorsB.getValue(1)),
-                        Room(name = "B102", capacity = 25, floor = floorsB.getValue(1)),
-                        Room(name = "B201", capacity = 40, floor = floorsB.getValue(2)),
-                        Room(name = "C101", capacity = 30, floor = floorsC.getValue(1)),
-                        Room(name = "C102", capacity = 25, floor = floorsC.getValue(1)),
-                        Room(name = "C201", capacity = 40, floor = floorsC.getValue(2))
+                        Room(name = "A101", capacity = 30, equipment = "Projector", maxReservationHours = 4, floor = floorsA.getValue(1)),
+                        Room(name = "A102", capacity = 25, equipment = "Whiteboard", maxReservationHours = 4, floor = floorsA.getValue(1)),
+                        Room(name = "A201", capacity = 40, equipment = "Projector, whiteboard", maxReservationHours = 4, floor = floorsA.getValue(2)),
+                        Room(name = "B101", capacity = 30, equipment = "Projector", maxReservationHours = 4, floor = floorsB.getValue(1)),
+                        Room(name = "B102", capacity = 25, equipment = "Whiteboard", maxReservationHours = 4, floor = floorsB.getValue(1)),
+                        Room(name = "B201", capacity = 40, equipment = "Projector, whiteboard", maxReservationHours = 4, floor = floorsB.getValue(2)),
+                        Room(name = "C101", capacity = 30, equipment = "Projector", maxReservationHours = 4, floor = floorsC.getValue(1)),
+                        Room(name = "C102", capacity = 25, equipment = "Whiteboard", maxReservationHours = 4, floor = floorsC.getValue(1)),
+                        Room(name = "C201", capacity = 40, equipment = "Projector, whiteboard", maxReservationHours = 4, floor = floorsC.getValue(2))
                     )
                 )
             }
         }
+    }
+
+    private fun fillMissingRoomReservationLimits(roomRepository: RoomRepository) {
+        roomRepository.findAll()
+            .filter { room -> room.maxReservationHours == null }
+            .forEach { room ->
+                room.maxReservationHours = 4
+                roomRepository.save(room)
+            }
     }
 
     private fun createFloors(

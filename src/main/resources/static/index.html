@@ -11,6 +11,7 @@
         <h1>DeepLarynx</h1>
         <div class="user-panel">
             <span class="user-label" id="currentUserName">Guest</span>
+            <button class="small-button hidden" id="notificationsButton" type="button">Notifications</button>
             <button class="small-button" id="loginButton" type="button">Login</button>
             <button class="small-button hidden" id="logoutButton" type="button">Logout</button>
         </div>
@@ -38,6 +39,12 @@
                 <button class="choice-card" id="reservationButton">
                     <span>Reservation</span>
                 </button>
+                <button class="choice-card admin-only hidden" id="adminPanelButton">
+                    <span>Admin Panel</span>
+                </button>
+                <button class="choice-card teacher-only hidden" id="reportsButton">
+                    <span>Reports</span>
+                </button>
             </div>
         </section>
 
@@ -55,6 +62,17 @@
                         <option value="">Select floor</option>
                     </select>
                 </label>
+
+                <div class="filter-panel">
+                    <h3>Room Filters</h3>
+                    <div class="filter-grid">
+                        <label>
+                            Minimum capacity
+                            <input id="minCapacityInput" type="number" min="1" placeholder="Any">
+                        </label>
+                    </div>
+                    <button class="secondary-button" id="searchRoomsButton" type="button">Search Rooms</button>
+                </div>
 
                 <label>
                     Room
@@ -109,6 +127,93 @@
                 </div>
             </div>
         </section>
+
+        <section id="adminView" class="view hidden">
+            <button class="back-button" id="backToMenuFromAdminButton">Back</button>
+            <div class="section-title">
+                <h2>Admin Panel</h2>
+                <p id="adminBuildingName"></p>
+            </div>
+
+            <div class="admin-layout">
+                <form id="adminRoomForm" class="panel-form">
+                    <h3 id="adminFormTitle">Add Room</h3>
+                    <input id="adminRoomIdInput" type="hidden">
+
+                    <label>
+                        Floor
+                        <select id="adminFloorSelect" required></select>
+                    </label>
+
+                    <label>
+                        Name
+                        <input id="adminRoomNameInput" type="text" placeholder="A103" required>
+                    </label>
+
+                    <label>
+                        Capacity
+                        <input id="adminCapacityInput" type="number" min="1" placeholder="30" required>
+                    </label>
+
+                    <label>
+                        Equipment
+                        <input id="adminEquipmentInput" type="text" placeholder="Projector, whiteboard">
+                    </label>
+
+                    <label>
+                        Status
+                        <select id="adminStatusSelect" required>
+                            <option value="AVAILABLE">AVAILABLE</option>
+                            <option value="OCCUPIED">OCCUPIED</option>
+                            <option value="MAINTENANCE">MAINTENANCE</option>
+                        </select>
+                    </label>
+
+                    <label>
+                        Max reservation hours
+                        <input id="adminMaxHoursInput" type="number" min="1" value="4" required>
+                    </label>
+
+                    <button class="primary-button" type="submit">Save Room</button>
+                    <button class="secondary-button" id="clearAdminFormButton" type="button">Clear Form</button>
+                </form>
+
+                <div class="panel-list">
+                    <h3>Rooms</h3>
+                    <div id="adminRoomList" class="room-list"></div>
+                </div>
+            </div>
+
+            <div id="adminMessage" class="message hidden"></div>
+
+            <div class="admin-layout">
+                <div class="panel-list">
+                    <h3>User Management</h3>
+                    <div id="adminUserList" class="room-list"></div>
+                </div>
+            </div>
+            <div id="adminUserMessage" class="message hidden"></div>
+        </section>
+
+        <section id="notificationsView" class="view hidden">
+            <button class="back-button" id="backFromNotificationsButton">Back</button>
+            <div class="section-title">
+                <h2>Notifications</h2>
+                <p>Reservation messages for the logged user.</p>
+            </div>
+            <div id="notificationsList" class="notification-list"></div>
+        </section>
+
+        <section id="reportsView" class="view hidden">
+            <button class="back-button" id="backToMenuFromReportsButton">Back</button>
+            <div class="section-title">
+                <h2>Reports</h2>
+                <p>Reservation statistics and CSV export.</p>
+            </div>
+            <div id="reportsStatsGrid" class="stats-grid"></div>
+            <button class="primary-button download-button" id="downloadCsvButton" type="button">Download CSV</button>
+            <button class="primary-button download-button" id="downloadPdfButton" type="button">Export PDF</button>
+        </section>
     </main>
 
     <div id="authModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="authTitle">
@@ -139,6 +244,7 @@
         </div>
     </div>
 
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
     <script src="app.js"></script>
 </body>
 </html>

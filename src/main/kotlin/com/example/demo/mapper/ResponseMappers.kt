@@ -2,10 +2,12 @@ package com.example.demo.mapper
 
 import com.example.demo.dto.BuildingResponse
 import com.example.demo.dto.FloorResponse
+import com.example.demo.dto.NotificationResponse
 import com.example.demo.dto.ReservationResponse
 import com.example.demo.dto.RoomResponse
 import com.example.demo.model.Building
 import com.example.demo.model.Floor
+import com.example.demo.model.Notification
 import com.example.demo.model.Reservation
 import com.example.demo.model.Room
 
@@ -34,6 +36,7 @@ fun Room.toResponse(): RoomResponse {
         capacity = capacity,
         equipment = equipment,
         status = status,
+        maxReservationHours = maxReservationHours ?: 4,
         floorId = floor.id,
         floorNumber = floor.number,
         buildingId = floor.building.id,
@@ -52,5 +55,14 @@ fun Reservation.toResponse(): ReservationResponse {
         startTime = startTime,
         endTime = endTime,
         status = status
+    )
+}
+
+fun Notification.toResponse(): NotificationResponse {
+    return NotificationResponse(
+        id = id,
+        userName = userName,
+        message = message,
+        createdAt = createdAt
     )
 }

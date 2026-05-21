@@ -16,8 +16,8 @@
 (defn duration-minutes [^LocalDateTime start-time ^LocalDateTime end-time]
   (.toMinutes (Duration/between start-time end-time)))
 
-(defn duration-valid? [^LocalDateTime start-time ^LocalDateTime end-time]
-  (<= (duration-minutes start-time end-time) 240))
+(defn duration-valid? [^LocalDateTime start-time ^LocalDateTime end-time max-hours]
+  (<= (duration-minutes start-time end-time) (* max-hours 60)))
 
 (defn room-available? [room-status]
   (= "AVAILABLE" room-status))
@@ -66,11 +66,12 @@
 (defn validate-reservation [reservation]
   (let [start-time (parse-time (:startTime reservation))
         end-time (parse-time (:endTime reservation))
+        max-reservation-hours (or (:maxReservationHours reservation) 4)
         existing-reservations (or (:existingReservations reservation) [])
         checks [{:valid? #(valid-time-range? start-time end-time)
                  :reason "Start time must be before end time"}
-                {:valid? #(duration-valid? start-time end-time)
-                 :reason "Reservation duration cannot exceed 4 hours"}
+                {:valid? #(duration-valid? start-time end-time max-reservation-hours)
+                 :reason (str "Reservation duration cannot exceed " max-reservation-hours " hours")}
                 {:valid? #(room-available? (:roomStatus reservation))
                  :reason "Room is not available"}
                 {:valid? #(not (has-conflict? start-time end-time existing-reservations))

@@ -5,6 +5,7 @@ import com.example.demo.dto.LoginRequest
 import com.example.demo.dto.RegisterRequest
 import com.example.demo.exception.BadRequestException
 import com.example.demo.exception.ConflictException
+import com.example.demo.exception.ForbiddenException
 import com.example.demo.model.User
 import com.example.demo.repository.UserRepository
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder
@@ -47,6 +48,10 @@ class AuthService(
 
         val user = userRepository.findByEmail(email)
             ?: throw BadRequestException("Invalid credentials")
+
+        if (user.role == "BANNED") {
+            throw ForbiddenException("Your account has been banned.")
+        }
 
         if (!passwordEncoder.matches(request.password, user.passwordHash)) {
             throw BadRequestException("Invalid credentials")

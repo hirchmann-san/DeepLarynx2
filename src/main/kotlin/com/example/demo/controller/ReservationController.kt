@@ -8,6 +8,7 @@ import jakarta.validation.Valid
 import org.springframework.http.HttpStatus
 import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.GetMapping
+import org.springframework.web.bind.annotation.PatchMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestBody
@@ -45,5 +46,11 @@ class ReservationController(
     @ResponseStatus(HttpStatus.NO_CONTENT)
     fun cancelReservation(@PathVariable id: Long) {
         reservationService.cancel(id)
+    }
+
+    @Operation(summary = "Cancel an active future reservation")
+    @PatchMapping("/{id}/cancel")
+    fun cancelFutureReservation(@PathVariable id: Long): ReservationResponse {
+        return reservationService.cancelActiveFuture(id)
     }
 }

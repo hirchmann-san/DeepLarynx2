@@ -47,6 +47,9 @@ data class RoomResponse(
     @Schema(example = "AVAILABLE")
     val status: String,
 
+    @Schema(example = "4")
+    val maxReservationHours: Int,
+
     @Schema(example = "2")
     val floorId: Long?,
 
@@ -87,6 +90,50 @@ data class ReservationResponse(
 
     @Schema(example = "ACTIVE")
     val status: String
+)
+
+data class NotificationResponse(
+    @Schema(example = "1")
+    val id: Long?,
+
+    @Schema(example = "Anna Kowalska")
+    val userName: String,
+
+    @Schema(example = "Reservation confirmation email sent to user: Anna Kowalska")
+    val message: String,
+
+    @Schema(example = "2026-05-13T12:00:00")
+    val createdAt: LocalDateTime
+)
+
+data class ReservationStatsResponse(
+    @Schema(example = "20")
+    val totalReservations: Long,
+
+    @Schema(example = "12")
+    val activeReservations: Long,
+
+    @Schema(example = "8")
+    val cancelledReservations: Long,
+
+    @Schema(example = "A101")
+    val mostReservedRoom: String?,
+
+    val reservationsPerBuilding: Map<String, Long>
+)
+
+data class UserResponse(
+    @Schema(example = "1")
+    val id: Long,
+
+    @Schema(example = "Anna Kowalska")
+    val name: String,
+
+    @Schema(example = "anna@example.com")
+    val email: String,
+
+    @Schema(example = "USER")
+    val role: String
 )
 
 data class ErrorResponse(

@@ -16,13 +16,15 @@ import org.springframework.stereotype.Service
 import java.time.DayOfWeek
 import java.time.Duration
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.temporal.TemporalAdjusters
 
 @Service
 class ReservationService(
     private val reservationRepository: ReservationRepository,
     private val roomRepository: RoomRepository,
-    private val clojureValidationClient: ClojureValidationClient
+    private val clojureValidationClient: ClojureValidationClient,
+    private val notificationService: NotificationService
 ) {
     fun getAll(): List<ReservationResponse> {
         return reservationRepository.findAll().map { it.toResponse() }
@@ -46,11 +48,13 @@ class ReservationService(
     fun create(request: ReservationCreateRequest): ReservationResponse {
         val room = roomRepository.findById(request.roomId)
             .orElseThrow { NotFoundException("Room does not exist") }
+        val maxReservationHours = room.maxReservationHours ?: 4
 
         val existingReservations = reservationRepository.findByRoomId(request.roomId)
         val clojureRequest = ClojureReservationValidationRequest(
             roomId = request.roomId,
             roomStatus = room.status,
+            maxReservationHours = maxReservationHours,
             startTime = request.startTime,
             endTime = request.endTime,
             existingReservations = existingReservations
@@ -76,8 +80,8 @@ class ReservationService(
         }
 
         val duration = Duration.between(request.startTime, request.endTime)
-        if (duration > Duration.ofHours(4)) {
-            throw BadRequestException("Reservation cannot be longer than 4 hours")
+        if (duration > Duration.ofHours(maxReservationHours.toLong())) {
+            throw BadRequestException("Reservation cannot be longer than $maxReservationHours hours")
         }
 
         val hasOverlap = reservationRepository.existsActiveReservationOverlap(
@@ -97,7 +101,10 @@ class ReservationService(
             status = "ACTIVE"
         )
 
-        return reservationRepository.save(reservation).toResponse()
+        val savedReservation = reservationRepository.save(reservation)
+        notificationService.sendReservationConfirmation(savedReservation)
+
+        return savedReservation.toResponse()
     }
 
     private fun rejectIfClojureValidationFailed(response: ClojureReservationValidationResponse) {
@@ -106,13 +113,11 @@ class ReservationService(
         }
 
         val reason = response.reason ?: "Reservation is invalid"
-        when (reason) {
-            "Start time must be before end time",
-            "Reservation duration cannot exceed 4 hours" -> throw BadRequestException(reason)
-
-            "Room is not available",
-            "Room already reserved in this time range" -> throw ConflictException(reason)
-
+        when {
+            reason == "Start time must be before end time" -> throw BadRequestException(reason)
+            reason.startsWith("Reservation duration cannot exceed") -> throw BadRequestException(reason)
+            reason == "Room is not available" -> throw ConflictException(reason)
+            reason == "Room already reserved in this time range" -> throw ConflictException(reason)
             else -> throw BadRequestException(reason)
         }
     }
@@ -122,6 +127,26 @@ class ReservationService(
             .orElseThrow { NotFoundException("Reservation does not exist") }
 
         reservation.status = "CANCELLED"
-        reservationRepository.save(reservation)
+        val savedReservation = reservationRepository.save(reservation)
+        notificationService.sendReservationCancellation(savedReservation)
+    }
+
+    fun cancelActiveFuture(id: Long): ReservationResponse {
+        val reservation = reservationRepository.findById(id)
+            .orElseThrow { NotFoundException("Reservation does not exist") }
+
+        if (reservation.status != "ACTIVE") {
+            throw BadRequestException("Only ACTIVE reservations can be cancelled")
+        }
+
+        if (!reservation.startTime.isAfter(LocalDateTime.now())) {
+            throw BadRequestException("Reservation cannot be cancelled after it has started")
+        }
+
+        reservation.status = "CANCELLED"
+        val savedReservation = reservationRepository.save(reservation)
+        notificationService.sendReservationCancellation(savedReservation)
+
+        return savedReservation.toResponse()
     }
 }

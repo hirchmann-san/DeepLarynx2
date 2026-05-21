@@ -23,6 +23,8 @@ class Room(
 
     var status: String = "AVAILABLE",
 
+    var maxReservationHours: Int? = 4,
+
     @ManyToOne
     @JoinColumn(name = "floor_id")
     var floor: Floor = Floor()

@@ -5,6 +5,7 @@ import java.time.LocalDateTime
 data class ClojureReservationValidationRequest(
     val roomId: Long,
     val roomStatus: String,
+    val maxReservationHours: Int,
     val startTime: LocalDateTime,
     val endTime: LocalDateTime,
     val existingReservations: List<ClojureExistingReservation>

@@ -3,6 +3,7 @@ package com.example.demo.config
 import com.example.demo.dto.ErrorResponse
 import com.example.demo.exception.BadRequestException
 import com.example.demo.exception.ConflictException
+import com.example.demo.exception.ForbiddenException
 import com.example.demo.exception.NotFoundException
 import com.example.demo.exception.ServiceUnavailableException
 import org.springframework.http.HttpStatus
@@ -28,6 +29,11 @@ class GlobalExceptionHandler {
     @ExceptionHandler(ConflictException::class)
     fun handleConflictException(exception: ConflictException): ResponseEntity<ErrorResponse> {
         return buildErrorResponse(exception.message ?: "Conflict", HttpStatus.CONFLICT)
+    }
+
+    @ExceptionHandler(ForbiddenException::class)
+    fun handleForbiddenException(exception: ForbiddenException): ResponseEntity<ErrorResponse> {
+        return buildErrorResponse(exception.message ?: "Forbidden", HttpStatus.FORBIDDEN)
     }
 
     @ExceptionHandler(ServiceUnavailableException::class)
